@@ -1,4 +1,5 @@
 "use client"
+import { useAuth } from "@/context/AuthContext";
 
 import Link from "next/link"
 import { useRouter, usePathname } from "next/navigation"
@@ -61,21 +62,11 @@ export function SellerSidebar() {
   const pathname = usePathname()
   const router = useRouter()
   const { toggleSidebar } = useSidebar()
-  const [user, setUser]   = useState<any>(null)
+  const { user, refresh } = useAuth()
   const [plan, setPlan]   = useState<string>("free")
 
   useEffect(() => {
-    const fetchUser = async () => {
-      try {
-        const res = await fetch("/api/me", { credentials: "include" })
-        if (res.ok) {
-          const data = await res.json()
-          setUser(data.user)
-        }
-      } catch (error) {
-        console.error("Error fetching user:", error)
-      }
-    }
+
 
     const fetchStore = async () => {
       try {
@@ -91,7 +82,6 @@ export function SellerSidebar() {
       }
     }
 
-    fetchUser()
     fetchStore()
   }, [])
 
@@ -99,6 +89,7 @@ export function SellerSidebar() {
     try {
       const res = await fetch("/api/auth/logout", { method: "POST", credentials: "include" })
       if (res.ok) {
+        await refresh()
         toast.success("Logged out successfully.")
         router.push("/")
         router.refresh()

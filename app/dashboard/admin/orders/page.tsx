@@ -1,4 +1,5 @@
 "use client"
+import { getUserName } from "@/lib/user-name";
 import { Spinner } from "@/components/ui/spinner";
 
 import { useState, useEffect, useCallback } from "react"
@@ -266,7 +267,7 @@ export default function AdminOrdersPage() {
             image: typeof item?.image === "string" ? item.image : undefined,
           })),
           shippingAddress: order?.shippingInfo
-            ? `${safeText(order.shippingInfo.firstName)} ${safeText(order.shippingInfo.lastName)}, ${safeText(order.shippingInfo.address)}, ${safeText(order.shippingInfo.area)}, ${safeText(order.shippingInfo.state)}`
+            ? `${getUserName(order.shippingInfo)}, ${safeText(order.shippingInfo.address)}, ${safeText(order.shippingInfo.area)}, ${safeText(order.shippingInfo.state)}`
                 .trim()
                 .replace(/^,\s*|,\s*$/g, "") || "No address provided"
             : "No address provided",

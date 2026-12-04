@@ -15,15 +15,16 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Switch } from "@/components/ui/switch"
 import { toast } from "sonner"
+import { useAuth } from "@/context/AuthContext"
+import { getUserName } from "@/lib/user-name"
+import { signupSchema } from "@/lib/auth/signup-schema"
 
 const profileFormSchema = z.object({
-  name: z.string().min(2, {
-    message: "Name must be at least 2 characters.",
-  }),
+  name: signupSchema.shape.fullName,
   email: z.string().email({
     message: "Please enter a valid email address.",
   }),
-  bio: z.string().optional(),
+  bio: z.string().trim().max(1000).optional(),
 })
 
 const notificationsFormSchema = z.object({
@@ -38,15 +39,7 @@ type NotificationsFormValues = z.infer<typeof notificationsFormSchema>
 export default function SettingsPage() {
   const [isProfileLoading, setIsProfileLoading] = useState(false)
   const [isNotificationsLoading, setIsNotificationsLoading] = useState(false)
-  const [user, setUser] = useState({ name: "", email: "" })
-
-  // Get user from local storage on client side only
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const storedUser = JSON.parse(localStorage.getItem("user") || '{"name":"","email":""}')
-      setUser(storedUser)
-    }
-  }, [])
+  const { user, loading: authLoading, refresh } = useAuth()
 
   const profileForm = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
@@ -59,11 +52,11 @@ export default function SettingsPage() {
 
   // Update form values when user data is loaded
   useEffect(() => {
-    if (user.name || user.email) {
+    if (user && !profileForm.formState.isDirty) {
       profileForm.reset({
-        name: user.name || "",
+        name: getUserName(user),
         email: user.email || "",
-        bio: "",
+        bio: user.bio || "",
       })
     }
   }, [user, profileForm])
@@ -82,18 +75,18 @@ export default function SettingsPage() {
     setIsProfileLoading(true)
 
     try {
-      if (typeof window !== "undefined") {
-        // Update user in local storage
-        const updatedUser = { ...user, name: data.name, email: data.email }
-        localStorage.setItem("user", JSON.stringify(updatedUser))
-      }
-
-      // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 1000))
+      const response = await fetch("/api/dashboard/seller/profile", {
+        method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.message || "Unable to update profile")
+      profileForm.reset({ name: result.user.name, email: result.user.email, bio: result.user.bio || "" })
+      await refresh()
 
       toast.success("Profile updated", { description: "Your profile has been updated successfully." })
     } catch (error) {
-      toast.error("Error", { description: "An error occurred while updating your profile." })
+      toast.error("Error", { description: error instanceof Error ? error.message : "Unable to update profile." })
     } finally {
       setIsProfileLoading(false)
     }
@@ -143,9 +136,9 @@ export default function SettingsPage() {
                     name="name"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Name</FormLabel>
+                        <FormLabel>Full name</FormLabel>
                         <FormControl>
-                          <Input placeholder="Your name" {...field} />
+                          <Input autoComplete="name" placeholder="Your full name" {...field} />
                         </FormControl>
                         <FormDescription>This is your public display name.</FormDescription>
                         <FormMessage />
@@ -160,9 +153,9 @@ export default function SettingsPage() {
                       <FormItem>
                         <FormLabel>Email</FormLabel>
                         <FormControl>
-                          <Input placeholder="you@example.com" {...field} />
+                          <Input type="email" readOnly {...field} />
                         </FormControl>
-                        <FormDescription>This is your email address.</FormDescription>
+                        <FormDescription>Email changes are not available here.</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -184,7 +177,7 @@ export default function SettingsPage() {
                   />
                 </CardContent>
                 <CardFooter>
-                  <Button type="submit" disabled={isProfileLoading}>
+                  <Button type="submit" disabled={isProfileLoading || authLoading || !user}>
                     {isProfileLoading ? (
                       <>
                         <Spinner className="mr-2 h-4 w-4" />

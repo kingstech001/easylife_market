@@ -1,4 +1,5 @@
 "use client"
+import { useAuth } from "@/context/AuthContext";
 
 import Link from "next/link"
 import { useRouter, usePathname } from "next/navigation"
@@ -32,7 +33,6 @@ import { Separator } from "@/components/ui/separator"
 import { useCart } from "@/context/cart-context"
 import { useWishlist } from "@/context/wishlist-context"
 import { toast } from "sonner"
-import { useState, useEffect } from "react"
 import Image from "next/image"
 
 const sidebarNavItems = [
@@ -76,22 +76,8 @@ export function BuyerSidebar() {
   const cartItemCount = getTotalItems()
   const wishlistItemCount = getWishlistItems()
   const { toggleSidebar } = useSidebar()
-  const [user, setUser] = useState<any>(null)
+  const { user, refresh } = useAuth()
 
-  useEffect(() => {
-    const fetchUser = async () => {
-      try {
-        const res = await fetch("/api/me", { credentials: "include" })
-        if (res.ok) {
-          const data = await res.json()
-          setUser(data.user)
-        }
-      } catch (error) {
-        console.error("Error fetching user:", error)
-      }
-    }
-    fetchUser()
-  }, [])
 
   const handleLogout = async () => {
     try {
@@ -100,6 +86,7 @@ export function BuyerSidebar() {
         credentials: "include",
       })
       if (res.ok) {
+        await refresh()
         toast.success("Logged out successfully.")
         router.push("/")
         router.refresh()

@@ -139,6 +139,20 @@ body {
   animation: marquee-left linear infinite;
 }
 
+@keyframes delivery-promo-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.delivery-promo-track { animation: delivery-promo-scroll 38s linear infinite; }
+.delivery-promo:hover .delivery-promo-track { animation-play-state: paused; }
+.delivery-promo-static { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .delivery-promo-track, .delivery-promo-control { display: none; animation: none; }
+  .delivery-promo-static { display: block; }
+}
+
 .animate-marquee-right {
   animation: marquee-right linear infinite;
 }

@@ -4,6 +4,7 @@ import { NextResponse } from "next/server"
 import { jwtVerify } from "jose"
 import { connectToDB } from "@/lib/db"
 import User from "@/models/User"
+import { getUserName } from "@/lib/user-name"
 
 // Helper: Verify JWT
 async function verifyToken(token: string) {
@@ -34,14 +35,14 @@ export async function GET() {
 
     // ✅ Fetch user from DB (only safe fields)
     const user = await User.findById(payload.id).select(
-      "_id firstName lastName email role"
+      "_id firstName lastName email role bio"
     )
 
     if (!user) {
       return NextResponse.json({ user: null }, { status: 404 })
     }
 
-    return NextResponse.json({ user }, { status: 200 })
+    return NextResponse.json({ user: { ...user.toObject(), id: String(user._id), name: getUserName(user) } }, { status: 200 })
   } catch (err) {
     console.error("❌ /api/me error:", err)
     return NextResponse.json({ user: null }, { status: 401 })

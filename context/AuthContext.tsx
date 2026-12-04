@@ -11,8 +11,14 @@ import {
 
 interface User {
   id: string;
+  _id?: string;
+  name: string;
+  firstName: string;
+  lastName: string;
+  bio?: string;
+  avatar?: string;
   email: string;
-  role: "user" | "seller" | "admin";
+  role: "buyer" | "seller" | "admin";
 }
 
 interface AuthContextType {
@@ -27,11 +33,11 @@ interface AuthContextType {
 }
 
 type registerData = {
-  firstName: string;
-  lastName: string;
+  fullName: string;
   email: string;
   password: string;
-  role: "user" | "seller" | "admin";
+  role: "buyer" | "seller";
+  acceptTerms: boolean;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);

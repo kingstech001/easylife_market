@@ -1,3 +1,4 @@
+import { notifyPaidOrder } from "@/lib/notifications/telegram";
 // app/api/webhooks/paystack/route.ts
 import crypto from "crypto"
 import mongoose from "mongoose"
@@ -630,6 +631,7 @@ async function handleSuccessfulCharge(data: any, ipAddress: string) {
 
       await session.commitTransaction()
       transactionCommitted = true
+      await notifyPaidOrder(reference);
 
       await PaymentLogger.log({
         reference,
@@ -708,6 +710,7 @@ async function handleSuccessfulCharge(data: any, ipAddress: string) {
 
     await session.commitTransaction()
     transactionCommitted = true
+    await notifyPaidOrder(reference);
 
     await PaymentLogger.log({
       reference,

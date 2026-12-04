@@ -19,7 +19,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/context/AuthContext";
 
 const loginSchema = z.object({
@@ -54,7 +53,6 @@ export default function LoginPage() {
   const { login, checkSellerStore, checkSellerProducts } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -275,23 +273,6 @@ export default function LoginPage() {
                   </FormItem>
                 )}
               />
-
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id="remember"
-                  checked={rememberMe}
-                  onCheckedChange={(checked) =>
-                    setRememberMe(checked as boolean)
-                  }
-                  disabled={isLoading}
-                />
-                <label
-                  htmlFor="remember"
-                  className="cursor-pointer select-none text-sm text-foreground/80"
-                >
-                  Keep me signed in
-                </label>
-              </div>
 
               <button
                 type="submit"

@@ -8,7 +8,10 @@
     "start": "next start",
     "analyze": "cross-env ANALYZE=true next build",
     "lint": "next lint",
-    "test:limit": "tsx scripts/testProductLimit.ts"
+    "test:limit": "tsx scripts/testProductLimit.ts",
+    "telegram:setup": "tsx scripts/telegram.ts",
+    "test:telegram": "node scripts/testTelegramNotifications.cjs",
+    "test:delivery": "node scripts/testDeliveryPromotion.cjs"
   },
   "dependencies": {
     "@emotion/is-prop-valid": "latest",

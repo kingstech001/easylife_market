@@ -6,6 +6,7 @@ import MainOrder from "@/models/MainOrder";
 import Product from "@/models/Product";
 import Store from "@/models/Store";
 import User from "@/models/User";
+import { getUserName } from "@/lib/user-name";
 
 async function verifyToken(token: string) {
   const secret = new TextEncoder().encode(process.env.JWT_SECRET!);
@@ -51,6 +52,10 @@ export async function GET(request: NextRequest) {
           $or: [
             { firstName: searchRegex },
             { lastName: searchRegex },
+            { $expr: { $regexMatch: {
+              input: { $trim: { input: { $concat: [{ $ifNull: ["$firstName", ""] }, " ", { $ifNull: ["$lastName", ""] }] } } },
+              regex: searchRegex,
+            } } },
             { email: searchRegex },
           ],
         })
@@ -158,10 +163,7 @@ export async function GET(request: NextRequest) {
         shippingInfo,
         orderNumber: order.orderNumber || order.reference,
         customerName:
-          order.userId?.name ||
-          [order.userId?.firstName, order.userId?.lastName].filter(Boolean).join(" ") ||
-          shippingInfo?.firstName ||
-          "Unknown Customer",
+          getUserName(order.userId) || getUserName(shippingInfo, "Unknown Customer"),
         customerEmail: order.userId?.email || shippingInfo?.email || "No email provided",
         storeName: order.storeId?.name || "Unknown Store",
         subtotal: Number(mainOrder?.totalAmount ?? order.totalPrice) || 0,

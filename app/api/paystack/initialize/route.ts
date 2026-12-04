@@ -5,7 +5,9 @@ import { connectToDB } from "@/lib/db"
 import Product from "@/models/Product"
 import Store from "@/models/Store"
 import CheckoutPayment from "@/models/CheckoutPayment"
-import { calculateMaxDeliveryFee } from "@/lib/delivery-fee"
+import { calculateMaxDeliveryFee, DEFAULT_DELIVERY_FEE, isValidCustomerCoordinates, isValidStoreCoordinates } from "@/lib/delivery-fee"
+import { applyDeliveryPromotion } from "@/lib/delivery-promotion"
+import { getDeliveryZone } from "@/lib/delivery-zone-store"
 import { getStoreStatus, type BusinessHours } from "@/lib/store-hours"
 
 
@@ -342,11 +344,10 @@ export async function POST(request: NextRequest) {
       // Verify delivery fee from coordinates if available. If the browser did
       // not send a pin, geocode the selected address so the order still saves
       // a usable delivery coordinate for admins.
-      let verifiedDeliveryFee = Number(deliveryFee) || 0
+      let verifiedDeliveryFee = DEFAULT_DELIVERY_FEE
       let customerCoords = shippingInfo?.customerCoords
       const hasCustomerCoords =
-        Number.isFinite(Number(customerCoords?.lat)) &&
-        Number.isFinite(Number(customerCoords?.lng))
+        isValidCustomerCoordinates(customerCoords?.lat, customerCoords?.lng)
 
       if (!hasCustomerCoords && shippingInfo?.address) {
         customerCoords = await geocodeAddress(
@@ -360,8 +361,7 @@ export async function POST(request: NextRequest) {
       }
 
       if (
-        !Number.isFinite(Number(customerCoords?.lat)) ||
-        !Number.isFinite(Number(customerCoords?.lng))
+        !isValidCustomerCoordinates(customerCoords?.lat, customerCoords?.lng)
       ) {
         return NextResponse.json(
           { error: "Please confirm a valid delivery location on the map before payment." },
@@ -369,11 +369,10 @@ export async function POST(request: NextRequest) {
         )
       }
 
-      if (customerCoords?.lat && customerCoords?.lng) {
+      if (isValidCustomerCoordinates(customerCoords?.lat, customerCoords?.lng)) {
         const storesWithCoords = checkoutStores.filter(
           (s: any) =>
-            s.location?.coordinates?.length === 2 &&
-            !(s.location.coordinates[0] === 0 && s.location.coordinates[1] === 0)
+            isValidStoreCoordinates(s.location?.coordinates)
         )
 
         if (storesWithCoords.length > 0) {
@@ -391,6 +390,8 @@ export async function POST(request: NextRequest) {
         }
       }
 
+      const deliveryZone = await getDeliveryZone()
+      verifiedDeliveryFee = applyDeliveryPromotion(verifiedDeliveryFee, { ...shippingInfo, customerCoords }, Date.now(), deliveryZone)
       const verifiedOrderData = await verifyAndCalculateOrderAmount(orders, verifiedDeliveryFee)
       finalAmount = verifiedOrderData.grandTotal
 

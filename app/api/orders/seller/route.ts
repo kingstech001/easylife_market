@@ -5,6 +5,8 @@ import { connectToDB } from "@/lib/db"
 import Order from "@/models/Order"
 import Product from "@/models/Product"
 import Store from "@/models/Store"
+import User from "@/models/User"
+import { getUserName } from "@/lib/user-name"
 
 // ================== JWT Helper ==================
 async function verifyToken(token: string) {
@@ -53,6 +55,7 @@ export async function GET(request: NextRequest) {
     const [totalCount, orders] = await Promise.all([
       Order.countDocuments(orderFilter),
       Order.find(orderFilter)
+        .populate({ path: "userId", model: User, select: "firstName lastName email" })
         .populate({
           path: "items.productId",
           model: Product,
@@ -67,6 +70,9 @@ export async function GET(request: NextRequest) {
     // ✅ Format orders for frontend
     const formattedOrders = orders.map((order) => ({
       ...order,
+      userId: (order.userId as any)?._id || order.userId,
+      customerName: getUserName(order.userId as any) || getUserName(order.shippingInfo, "Unknown Customer"),
+      customerEmail: (order.userId as any)?.email || order.shippingInfo?.email || "",
       total: order.totalPrice, // map totalPrice → total
       items: order.items.map((item: any) => ({
         productId: item.productId?._id || item.productId,

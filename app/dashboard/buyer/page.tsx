@@ -1,4 +1,5 @@
 "use client"
+import { getUserName } from "@/lib/user-name";
 import { Spinner } from "@/components/ui/spinner";
 import { BrandLoader } from "@/components/ui/brand-loader";
 
@@ -54,7 +55,7 @@ export default function BuyerDashboardPage() {
           return
         }
         const { user } = await userResponse.json()
-        setUserName(user.firstName || "User")
+        setUserName(getUserName(user, "User"))
 
         if (!user?._id) {
           toast.error("User not found.")
@@ -62,7 +63,6 @@ export default function BuyerDashboardPage() {
         }
 
         const userId = user._id
-        // const userName = user.firstName || "User"
 
         const statsResponse = await fetch(`/api/dashboard/buyer/stats?userId=${userId}`)
         if (statsResponse.ok) {

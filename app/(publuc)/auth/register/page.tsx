@@ -8,11 +8,12 @@ import Image from "next/image";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Check, Eye, EyeOff, ShoppingBag, Store } from "lucide-react";
+import { ArrowLeft, Check, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -22,56 +23,14 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { cn } from "@/lib/utils";
+import { signupSchema } from "@/lib/auth/signup-schema";
 
-const registerSchema = z
-  .object({
-    firstName: z
-      .string()
-      .min(2, { message: "First name must be at least 2 characters." }),
-    lastName: z
-      .string()
-      .min(2, { message: "Last name must be at least 2 characters." }),
-    email: z.string().email({ message: "Please enter a valid email address." }),
-    password: z
-      .string()
-      .min(8, { message: "Password must be at least 8 characters." })
-      .refine((val) => /[a-z]/.test(val), {
-        message: "Password must contain at least one lowercase letter.",
-      })
-      .refine((val) => /[A-Z]/.test(val), {
-        message: "Password must contain at least one uppercase letter.",
-      })
-      .refine((val) => /\d/.test(val), {
-        message: "Password must contain at least one number.",
-      })
-      .refine((val) => /[^\w\s]/.test(val), {
-        message: "Password must contain at least one special character.",
-      }),
-    confirmPassword: z.string(),
-    role: z.enum(["buyer", "seller"], {
-      message: "Please select a role.",
-    }),
-    acceptTerms: z.boolean().refine((val) => val === true, {
-      message: "Accept the terms and conditions to continue.",
-    }),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: "Passwords do not match.",
-    path: ["confirmPassword"],
-  });
+const registerSchema = signupSchema;
 
 type RegisterFormValues = z.infer<typeof registerSchema>;
 
 const inputClass =
   "h-11 rounded-lg border-border bg-background px-3.5 text-base shadow-none transition-colors placeholder:text-muted-foreground/70 focus-visible:border-[#0E5A43] focus-visible:ring-4 focus-visible:ring-[#0E5A43]/10 focus-visible:ring-offset-0 sm:text-sm";
-
-const passwordRules = [
-  { label: "8+ characters", test: (v: string) => v.length >= 8 },
-  { label: "Uppercase letter", test: (v: string) => /[A-Z]/.test(v) },
-  { label: "Lowercase letter", test: (v: string) => /[a-z]/.test(v) },
-  { label: "Number", test: (v: string) => /\d/.test(v) },
-  { label: "Special character", test: (v: string) => /[^\w\s]/.test(v) },
-];
 
 const highlights = [
   "Open a store and list your products",
@@ -80,40 +39,26 @@ const highlights = [
 ];
 
 const roleOptions = [
-  {
-    value: "seller" as const,
-    label: "Seller",
-    hint: "Open a store and sell",
-    icon: Store,
-  },
-  {
-    value: "buyer" as const,
-    label: "Buyer",
-    hint: "Shop from stores",
-    icon: ShoppingBag,
-  },
+  { value: "buyer" as const, label: "Shop" },
+  { value: "seller" as const, label: "Sell" },
 ];
 
 export default function RegisterPage() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [passwordFocused, setPasswordFocused] = useState(false);
 
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
-      firstName: "",
-      lastName: "",
+      fullName: "",
       email: "",
       password: "",
-      confirmPassword: "",
       role: "seller",
       acceptTerms: false,
     },
   });
-
-  const passwordValue = form.watch("password") ?? "";
 
   async function onSubmit(data: RegisterFormValues) {
     setIsLoading(true);
@@ -242,54 +187,22 @@ export default function RegisterPage() {
           <Form {...form}>
             <form
               onSubmit={form.handleSubmit(onSubmit)}
-              className="space-y-5"
+              className="space-y-4"
               noValidate
             >
-              {/* Name */}
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-4">
-                <FormField
-                  control={form.control}
-                  name="firstName"
-                  render={({ field }) => (
-                    <FormItem className="space-y-1.5">
-                      <FormLabel className="text-sm font-medium">
-                        First name
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          autoComplete="given-name"
-                          autoFocus
-                          disabled={isLoading}
-                          className={inputClass}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="lastName"
-                  render={({ field }) => (
-                    <FormItem className="space-y-1.5">
-                      <FormLabel className="text-sm font-medium">
-                        Last name
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          autoComplete="family-name"
-                          disabled={isLoading}
-                          className={inputClass}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+              <FormField
+                control={form.control}
+                name="fullName"
+                render={({ field }) => (
+                  <FormItem className="space-y-1.5">
+                    <FormLabel className="text-sm font-medium">Full name</FormLabel>
+                    <FormControl>
+                      <Input autoComplete="name" autoFocus disabled={isLoading} className={inputClass} {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
               {/* Email */}
               <FormField
@@ -330,6 +243,8 @@ export default function RegisterPage() {
                           disabled={isLoading}
                           className={`${inputClass} pr-11`}
                           {...field}
+                          onFocus={() => setPasswordFocused(true)}
+                          onBlur={() => { field.onBlur(); setPasswordFocused(false); }}
                         />
                         <button
                           type="button"
@@ -350,75 +265,11 @@ export default function RegisterPage() {
                       </div>
                     </FormControl>
 
-                    {/* Live requirements */}
-                    <ul className="grid grid-cols-2 gap-x-3 gap-y-1 pt-1.5">
-                      {passwordRules.map((rule) => {
-                        const met = rule.test(passwordValue);
-                        return (
-                          <li
-                            key={rule.label}
-                            className={cn(
-                              "flex items-center gap-1.5 text-xs transition-colors",
-                              met
-                                ? "text-[#0E5A43] dark:text-emerald-400"
-                                : "text-muted-foreground",
-                            )}
-                          >
-                            {met ? (
-                              <Check className="h-3.5 w-3.5 shrink-0" />
-                            ) : (
-                              <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center">
-                                <span className="h-1 w-1 rounded-full bg-muted-foreground/60" />
-                              </span>
-                            )}
-                            {rule.label}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Confirm password */}
-              <FormField
-                control={form.control}
-                name="confirmPassword"
-                render={({ field }) => (
-                  <FormItem className="space-y-1.5">
-                    <FormLabel className="text-sm font-medium">
-                      Confirm password
-                    </FormLabel>
-                    <FormControl>
-                      <div className="relative">
-                        <Input
-                          type={showConfirmPassword ? "text" : "password"}
-                          autoComplete="new-password"
-                          disabled={isLoading}
-                          className={`${inputClass} pr-11`}
-                          {...field}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowConfirmPassword((v) => !v)}
-                          disabled={isLoading}
-                          aria-label={
-                            showConfirmPassword
-                              ? "Hide password"
-                              : "Show password"
-                          }
-                          aria-pressed={showConfirmPassword}
-                          className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0E5A43]/40"
-                        >
-                          {showConfirmPassword ? (
-                            <EyeOff className="h-4 w-4" />
-                          ) : (
-                            <Eye className="h-4 w-4" />
-                          )}
-                        </button>
-                      </div>
-                    </FormControl>
+                    {passwordFocused && (
+                      <FormDescription className="text-xs">
+                        Use 8+ characters with uppercase, lowercase, a number and a symbol.
+                      </FormDescription>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}
@@ -431,7 +282,7 @@ export default function RegisterPage() {
                 render={({ field }) => (
                   <FormItem className="space-y-2">
                     <FormLabel className="text-sm font-medium">
-                      I want to join as
+                      I want to
                     </FormLabel>
                     <FormControl>
                       <RadioGroup
@@ -440,35 +291,14 @@ export default function RegisterPage() {
                         className="grid grid-cols-2 gap-3"
                         disabled={isLoading}
                       >
-                        {roleOptions.map(({ value, label, hint, icon: Icon }) => (
-                          <label
-                            key={value}
-                            htmlFor={value}
-                            className={cn(
-                              "flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition-colors",
-                              field.value === value
-                                ? "border-[#0E5A43] bg-[#0E5A43]/5 ring-1 ring-[#0E5A43]"
-                                : "border-border hover:border-foreground/30",
-                              isLoading && "cursor-not-allowed opacity-60",
-                            )}
-                          >
-                            <RadioGroupItem
-                              value={value}
-                              id={value}
-                              className="mt-0.5 data-[state=checked]:border-[#0E5A43] data-[state=checked]:text-[#0E5A43]"
-                            />
-                            <span className="min-w-0">
-                              <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-                                <Icon
-                                  className="h-4 w-4 text-muted-foreground"
-                                  strokeWidth={1.75}
-                                />
-                                {label}
-                              </span>
-                              <span className="mt-0.5 block text-xs text-muted-foreground">
-                                {hint}
-                              </span>
-                            </span>
+                        {roleOptions.map(({ value, label }) => (
+                          <label key={value} htmlFor={value} className={cn(
+                            "flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors",
+                            field.value === value ? "border-[#0E5A43] bg-[#0E5A43]/5 text-[#0E5A43] dark:text-emerald-400" : "border-border hover:bg-muted",
+                            isLoading && "cursor-not-allowed opacity-60",
+                          )}>
+                            <RadioGroupItem value={value} id={value} className="data-[state=checked]:border-[#0E5A43] data-[state=checked]:text-[#0E5A43]" />
+                            {label}
                           </label>
                         ))}
                       </RadioGroup>

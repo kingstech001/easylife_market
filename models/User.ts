@@ -4,6 +4,7 @@ export interface IUser extends Document {
   _id: mongoose.Types.ObjectId;
   firstName: string;
   lastName: string;
+  bio?: string;
   email: string;
   password: string;
   role: "buyer" | "seller" | "admin";
@@ -25,9 +26,10 @@ const userSchema = new Schema<IUser>(
     },
     lastName: {
       type: String,
-      required: [true, "Last name is required"],
+      default: "",
       trim: true,
     },
+    bio: { type: String, trim: true, default: "", maxlength: 1000 },
     email: {
       type: String,
       required: [true, "Email is required"],

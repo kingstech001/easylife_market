@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { connectToDB } from "@/lib/db"
 import User from "@/models/User"
+import { getUserName } from "@/lib/user-name"
 import { requireApiRole } from "@/lib/apiAuth"
 
 export async function GET(req: NextRequest) {
@@ -24,6 +25,8 @@ export async function GET(req: NextRequest) {
         $project: {
           _id: 1,
           name: 1,
+          firstName: 1,
+          lastName: 1,
           email: 1,
           ordersCount: { $size: "$orders" },
           totalSpent: { $sum: "$orders.totalPrice" },
@@ -34,7 +37,7 @@ export async function GET(req: NextRequest) {
       { $sort: { lastOrder: -1 } },
     ])
 
-    return NextResponse.json({ success: true, customers })
+    return NextResponse.json({ success: true, customers: customers.map((customer) => ({ ...customer, name: getUserName(customer, "Customer") })) })
   } catch (error) {
     console.error("GET /api/customers error:", error)
     return NextResponse.json({ error: "Failed to load customers" }, { status: 500 })

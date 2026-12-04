@@ -1,4 +1,5 @@
 "use client"
+import { getUserName } from "@/lib/user-name";
 import { Spinner } from "@/components/ui/spinner";
 
 import { useState, useEffect, useCallback } from "react"
@@ -136,7 +137,7 @@ export default function SellerOrdersPage() {
         customerName: order.customerName || `Customer ${order.userId?.slice(-6) || "Unknown"}`,
         customerEmail: order.customerEmail || "No email provided",
         shippingAddress: order.shippingInfo
-          ? `${order.shippingInfo.firstName || ""} ${order.shippingInfo.lastName || ""}, ${order.shippingInfo.address || ""}, ${order.shippingInfo.area || ""}, ${order.shippingInfo.state || ""}`
+          ? `${getUserName(order.shippingInfo)}, ${order.shippingInfo.address || ""}, ${order.shippingInfo.area || ""}, ${order.shippingInfo.state || ""}`
               .trim()
               .replace(/^,\s*|,\s*$/g, "") || "No address provided"
           : "No address provided",

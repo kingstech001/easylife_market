@@ -1,3 +1,4 @@
+import { getUserName } from "@/lib/user-name";
 import { NextRequest, NextResponse } from "next/server";
 import { connectToDB } from "@/lib/db";
 import User from "@/models/User";
@@ -113,6 +114,7 @@ export async function POST(req: NextRequest) {
         id: user._id,
         email: user.email,
         role: user.role,
+        name: getUserName(user),
         firstName: user.firstName,
         lastName: user.lastName,
       },

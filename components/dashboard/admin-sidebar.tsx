@@ -1,4 +1,5 @@
 "use client"
+import { useAuth } from "@/context/AuthContext";
 
 import Link from "next/link"
 import { useRouter, usePathname } from "next/navigation"
@@ -31,7 +32,6 @@ import { ThemeToggle } from "@/components/theme-toggle"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Separator } from "@/components/ui/separator"
 import { toast } from "sonner"
-import { useState, useEffect } from "react"
 
 const sidebarNavItems = [
   {
@@ -58,6 +58,11 @@ const sidebarNavItems = [
 
 const managementItems = [
   {
+    title: "Delivery area",
+    href: "/dashboard/admin/delivery",
+    icon: Settings,
+  },
+  {
     title: "Users",
     href: "/dashboard/admin/users",
     icon: Users,
@@ -68,27 +73,14 @@ export function AdminSidebar() {
   const pathname = usePathname()
   const router = useRouter()
   const { toggleSidebar } = useSidebar()
-  const [user, setUser] = useState<any>(null)
+  const { user, refresh } = useAuth()
 
-  useEffect(() => {
-    const fetchUser = async () => {
-      try {
-        const res = await fetch("/api/me", { credentials: "include" })
-        if (res.ok) {
-          const data = await res.json()
-          setUser(data.user)
-        }
-      } catch (error) {
-        console.error("Error fetching user:", error)
-      }
-    }
-    fetchUser()
-  }, [])
 
   const handleLogout = async () => {
     try {
       const res = await fetch("/api/auth/logout", { method: "POST", credentials: "include" })
       if (res.ok) {
+        await refresh()
         toast.success("Logged out successfully.")
         router.push("/")
         router.refresh()

@@ -16,6 +16,8 @@ import {
   LogIn,
   X,
   Truck,
+  Pause,
+  Play,
   ArrowRight,
   type LucideIcon,
 } from "lucide-react";
@@ -26,19 +28,17 @@ import { useWishlist } from "@/context/wishlist-context";
 import CartOverlay from "./CartOverlay";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { FREE_DELIVERY_START, FREE_DELIVERY_END } from "@/lib/delivery-promotion";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Announcement
 // ─────────────────────────────────────────────────────────────────────────────
 
-const FREE_DELIVERY_START = new Date("2026-09-01T00:00:00+01:00").getTime();
-const FREE_DELIVERY_END = new Date("2026-10-01T00:00:00+01:00").getTime();
-
 function getFreeDeliveryAnnouncement(now = Date.now()) {
   if (now >= FREE_DELIVERY_END) return null;
   return now < FREE_DELIVERY_START
-    ? "Free delivery within Ogrute starts September 1 and ends September 30"
-    : "Free delivery is live within Ogrute until September 30";
+    ? "Free delivery within Ogrute starts December 1 and ends December 10"
+    : "Free delivery is live within Ogrute until December 10";
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -71,6 +71,7 @@ export function SiteHeader() {
   const [authenticated, setAuthenticated] = useState(false);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [dashboardLink, setDashboardLink] = useState("/dashboard");
+  const [promoPaused, setPromoPaused] = useState(false);
   const [deliveryAnnouncement, setDeliveryAnnouncement] = useState(() =>
     getFreeDeliveryAnnouncement(),
   );
@@ -179,11 +180,27 @@ export function SiteHeader() {
 
         {/* Announcement bar (only renders while a promo is active) */}
         {deliveryAnnouncement && (
-          <div className="relative bg-[#083B2D] text-white/90">
-            <div className="mx-auto flex max-w-[1280px] items-center justify-center gap-2 px-4 py-1.5 text-center text-[11px] font-medium sm:text-xs">
-              <Truck className="h-3.5 w-3.5 shrink-0 text-[#f6cf66]" />
-              <span>{deliveryAnnouncement}</span>
+          <div className="delivery-promo relative overflow-hidden border-b border-[#f6cf66]/60 bg-gradient-to-r from-[#f6cf66] via-[#ffe9a3] to-[#f6cf66] text-[#083B2D]">
+            <p className="sr-only">{deliveryAnnouncement}</p>
+            <div aria-hidden="true" className="delivery-promo-track flex w-max py-2.5" style={{ animationPlayState: promoPaused ? "paused" : undefined }}>
+              {[0, 1].map((group) => (
+                <div key={group} className="flex min-w-[100vw] shrink-0 items-center justify-around">
+                  {[0, 1, 2].map((item) => (
+                    <div key={item} className="flex shrink-0 items-center gap-3 whitespace-nowrap px-8 text-xs font-semibold sm:text-sm">
+                      <span className="inline-flex items-center gap-2 rounded-full bg-[#083B2D] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#ffe9a3] sm:text-xs">
+                        <Truck className="h-4 w-4" /> Free delivery
+                      </span>
+                      <span>{deliveryAnnouncement}</span>
+                      <span className="ml-4 h-1.5 w-1.5 rounded-full bg-[#0E5A43]/50" />
+                    </div>
+                  ))}
+                </div>
+              ))}
             </div>
+            <p aria-hidden="true" className="delivery-promo-static px-4 py-3 text-center text-xs font-semibold sm:text-sm">{deliveryAnnouncement}</p>
+            <button type="button" onClick={() => setPromoPaused((paused) => !paused)} aria-label={promoPaused ? "Play delivery announcement" : "Pause delivery announcement"} aria-pressed={promoPaused} className="delivery-promo-control absolute right-0 top-0 flex h-full w-10 items-center justify-center bg-[#f6cf66] shadow-[-8px_0_16px_#f6cf66] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[#083B2D]">
+              {promoPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+            </button>
           </div>
         )}
 

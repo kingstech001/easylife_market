@@ -13,6 +13,21 @@ export const DELIVERY_TIERS = [
   { maxKm: Infinity, fee: 10000, label: "50+ km" },
 ] as const;
 
+// Missing location data must not cost more than the standard local delivery.
+export const DEFAULT_DELIVERY_FEE: number = DELIVERY_TIERS[0].fee;
+
+export function isValidStoreCoordinates(value: unknown): value is [number, number] {
+  return Array.isArray(value) && value.length === 2 &&
+    typeof value[0] === "number" && Number.isFinite(value[0]) && Math.abs(value[0]) <= 180 &&
+    typeof value[1] === "number" && Number.isFinite(value[1]) && Math.abs(value[1]) <= 90 &&
+    !(value[0] === 0 && value[1] === 0);
+}
+
+export function isValidCustomerCoordinates(lat: unknown, lng: unknown): boolean {
+  return typeof lat === "number" && Number.isFinite(lat) && Math.abs(lat) <= 90 &&
+    typeof lng === "number" && Number.isFinite(lng) && Math.abs(lng) <= 180;
+}
+
 // ── Haversine distance ───────────────────────────────────────────────────────
 
 /**
@@ -44,6 +59,7 @@ export function haversineDistanceKm(
  * Get the delivery fee for a given distance in km.
  */
 export function getDeliveryFeeForDistance(distanceKm: number): number {
+  if (!Number.isFinite(distanceKm) || distanceKm < 0) throw new Error("Invalid delivery distance");
   for (const tier of DELIVERY_TIERS) {
     if (distanceKm <= tier.maxKm) return tier.fee;
   }
@@ -60,6 +76,9 @@ export function calculateDeliveryFee(
   customerLat: number,
   customerLng: number
 ): { distanceKm: number; fee: number; tierLabel: string } {
+  if (!isValidStoreCoordinates(storeCoords) || !isValidCustomerCoordinates(customerLat, customerLng)) {
+    throw new Error("Invalid delivery coordinates");
+  }
   const [storeLng, storeLat] = storeCoords;
   const distanceKm = haversineDistanceKm(
     storeLat,
@@ -86,8 +105,10 @@ export function calculateMaxDeliveryFee(
   customerLat: number,
   customerLng: number
 ): { distanceKm: number; fee: number; tierLabel: string } {
+  if (!isValidCustomerCoordinates(customerLat, customerLng)) throw new Error("Invalid customer coordinates");
+  stores = stores.filter((store) => isValidStoreCoordinates(store.coordinates));
   if (stores.length === 0) {
-    return { distanceKm: 0, fee: 0, tierLabel: "N/A" };
+    return { distanceKm: 0, fee: DEFAULT_DELIVERY_FEE, tierLabel: "Estimated delivery (store location unavailable)" };
   }
 
   let maxResult = calculateDeliveryFee(

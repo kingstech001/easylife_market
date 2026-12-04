@@ -6,6 +6,7 @@ import nodemailer from "nodemailer";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 import crypto from "crypto";
+import { signupSchema, splitSignupName } from "@/lib/auth/signup-schema";
 
 // Rate limiter: 5 requests per 15 minutes per IP
 const ratelimit = process.env.UPSTASH_REDIS_REST_URL
@@ -40,15 +41,18 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { firstName, lastName, email, password, role } = body;
-
-    // Validate required fields
-    if (!firstName || !lastName || !email || !password || !role) {
+    const parsed = signupSchema.safeParse({
+      ...body,
+      fullName: body.fullName ?? [body.firstName, body.lastName].filter((name) => typeof name === "string").join(" "),
+    });
+    if (!parsed.success) {
       return NextResponse.json(
-        { message: "All fields are required" },
+        { message: parsed.error.issues[0]?.message || "Please check your signup details." },
         { status: 400 },
       );
     }
+    const { fullName, email, password, role } = parsed.data;
+    const { firstName, lastName } = splitSignupName(fullName);
 
     // Normalize email
     const normalizedEmail = email.trim().toLowerCase();

@@ -14,7 +14,8 @@ import { useCart } from "@/context/cart-context"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { useFormatAmount } from "@/hooks/useFormatAmount"
-import { calculateMaxDeliveryFee } from "@/lib/delivery-fee"
+import { calculateMaxDeliveryFee, DEFAULT_DELIVERY_FEE, isValidCustomerCoordinates, isValidStoreCoordinates } from "@/lib/delivery-fee"
+import { qualifiesForFreeDelivery } from "@/lib/delivery-promotion"
 
 const CHECKOUT_STORAGE_KEY = "checkout_form_data"
 
@@ -46,6 +47,7 @@ export default function CheckoutPage() {
   const [deliveryInfo, setDeliveryInfo] = useState<{ distanceKm: number; tierLabel: string } | null>(null)
   const [isCalculatingFee, setIsCalculatingFee] = useState(false)
   const [showOrderSummary, setShowOrderSummary] = useState(false)
+  const deliveryRequestId = useRef(0)
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const { formatAmount } = useFormatAmount()
 
@@ -290,6 +292,7 @@ export default function CheckoutPage() {
   }
 
   const calculateDeliveryFromCoords = useCallback(async (coords: { lat: number; lng: number }) => {
+    const requestId = ++deliveryRequestId.current
     const storeIds = [...new Set(cartItems.map((item) => item.storeId))].filter(Boolean)
     const productIds = [
       ...new Set(cartItems.map((item) => item.productId || item.id).filter(Boolean)),
@@ -300,44 +303,57 @@ export default function CheckoutPage() {
       return
     }
     setIsCalculatingFee(true)
+    let freeDelivery = false
     try {
       const params = new URLSearchParams()
       if (storeIds.length > 0) params.set("ids", storeIds.join(","))
       if (productIds.length > 0) params.set("productIds", productIds.join(","))
 
-      const res = await fetch(`/api/stores/coordinates?${params.toString()}`)
+      const [storeResponse, zoneResponse] = await Promise.allSettled([
+        fetch(`/api/stores/coordinates?${params.toString()}`),
+        fetch("/api/delivery-zone", { cache: "no-store" }),
+      ])
+      if (zoneResponse.status === "fulfilled" && zoneResponse.value.ok) {
+        const zone = await zoneResponse.value.json()
+        freeDelivery = qualifiesForFreeDelivery({ customerCoords: coords }, Date.now(), zone)
+      }
+      if (storeResponse.status === "rejected") throw new Error("Failed to fetch store locations")
+      const res = storeResponse.value
       if (!res.ok) throw new Error("Failed to fetch store locations")
       const data = await res.json()
+      if (requestId !== deliveryRequestId.current) return
       const storesWithCoords = (data.stores || []).filter(
-        (s: any) => s.coordinates?.length === 2 && !(s.coordinates[0] === 0 && s.coordinates[1] === 0)
+        (s: any) => isValidStoreCoordinates(s.coordinates)
       )
       if (storesWithCoords.length === 0) {
-        setShipping(2000); setDeliveryInfo({ distanceKm: 0, tierLabel: "Flat rate" }); return
+        setShipping(freeDelivery ? 0 : DEFAULT_DELIVERY_FEE); setDeliveryInfo({ distanceKm: 0, tierLabel: freeDelivery ? "Free delivery promotion" : "Estimated delivery (store location unavailable)" }); return
       }
       const result = calculateMaxDeliveryFee(
         storesWithCoords.map((s: any) => ({ coordinates: s.coordinates })), coords.lat, coords.lng
       )
-      setShipping(result.fee)
-      setDeliveryInfo({ distanceKm: result.distanceKm, tierLabel: result.tierLabel })
+      setShipping(freeDelivery ? 0 : result.fee)
+      setDeliveryInfo({ distanceKm: result.distanceKm, tierLabel: freeDelivery ? "Free delivery promotion" : result.tierLabel })
     } catch {
-      setShipping(2000); setDeliveryInfo({ distanceKm: 0, tierLabel: "Flat rate (fallback)" })
-    } finally { setIsCalculatingFee(false) }
-  }, [cartItems])
+      if (requestId !== deliveryRequestId.current) return
+      setShipping(freeDelivery ? 0 : DEFAULT_DELIVERY_FEE); setDeliveryInfo({ distanceKm: 0, tierLabel: freeDelivery ? "Free delivery promotion" : "Estimated delivery (location lookup unavailable)" })
+    } finally { if (requestId === deliveryRequestId.current) setIsCalculatingFee(false) }
+  }, [cartItems, info.address, info.area])
 
   const handleAddressSelect = (coords: { lat: number; lng: number } | null) => {
     setCustomerCoords(coords)
-    if (coords) { calculateDeliveryFromCoords(coords) }
-    else { setShipping(0); setDeliveryInfo(null) }
+    if (!coords) { deliveryRequestId.current++; setShipping(0); setDeliveryInfo(null); setIsCalculatingFee(false) }
   }
 
   useEffect(() => {
     if (!isHydrated || !customerCoords || cartItems.length === 0) return
     calculateDeliveryFromCoords(customerCoords)
+    // Refresh the quote if checkout stays open across the promotion cutoff.
+    const timer = window.setInterval(() => calculateDeliveryFromCoords(customerCoords), 60_000)
+    return () => { window.clearInterval(timer); deliveryRequestId.current++ }
   }, [isHydrated, customerCoords, cartItems.length, calculateDeliveryFromCoords])
 
   const hasDeliveryCoords =
-    Number.isFinite(Number(customerCoords?.lat)) &&
-    Number.isFinite(Number(customerCoords?.lng))
+    isValidCustomerCoordinates(customerCoords?.lat, customerCoords?.lng)
   const isInfoValid = info.firstName.trim() && info.lastName.trim() && info.email.trim() && info.address.trim() && info.state.trim() && hasDeliveryCoords
   const subtotal = getTotalPrice()
   const total = subtotal + shipping
@@ -546,15 +562,15 @@ export default function CheckoutPage() {
                         <Truck className="h-4 w-4 text-[#0E5A43] dark:text-emerald-400" />
                         <div>
                           <p className="text-sm font-medium">Delivery fee</p>
-                          {deliveryInfo.distanceKm > 0 && (
+                          {(
                             <p className="text-xs text-muted-foreground">
-                              ~{deliveryInfo.distanceKm} km &middot; {deliveryInfo.tierLabel}
+                              {!deliveryInfo.tierLabel.startsWith("Estimated") && <>~{deliveryInfo.distanceKm} km &middot; </>}{deliveryInfo.tierLabel}
                             </p>
                           )}
                         </div>
                       </div>
                       <span className="text-sm font-semibold tabular-nums">
-                        {formatAmount(shipping)}
+                        {shipping === 0 ? "Free" : formatAmount(shipping)}
                       </span>
                     </div>
                   )}
@@ -943,7 +959,7 @@ function OrderSummaryContent({
         <div className="flex justify-between">
           <dt className="text-muted-foreground">Delivery</dt>
           <dd className={cn("tabular-nums", deliveryPending && shipping === 0 && "text-muted-foreground")}>
-            {shipping > 0 ? formatAmount(shipping) : deliveryPending ? "Add address" : formatAmount(0)}
+            {shipping > 0 ? formatAmount(shipping) : deliveryPending ? "Add address" : "Free"}
           </dd>
         </div>
         <div className="flex items-baseline justify-between border-t border-border pt-3">

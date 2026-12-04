@@ -1,3 +1,4 @@
+import { notifyPaidOrder } from "@/lib/notifications/telegram";
 import { type NextRequest, NextResponse } from "next/server";
 import { connectToDB } from "@/lib/db";
 import Store from "@/models/Store";
@@ -767,6 +768,8 @@ export async function POST(request: NextRequest) {
           subOrders: { $in: existingOrders.map((o) => o._id) },
         }).lean();
 
+        await notifyPaidOrder(reference);
+
         return NextResponse.json({
           status: "success",
           message: "Payment already processed",
@@ -876,6 +879,7 @@ export async function POST(request: NextRequest) {
       );
 
       await session.commitTransaction();
+      await notifyPaidOrder(reference);
 
       console.log(
         `✅ Order ${orderResult.mainOrder.orderNumber} created successfully`,
