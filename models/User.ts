@@ -6,6 +6,7 @@ export interface IUser extends Document {
   lastName: string;
   bio?: string;
   email: string;
+  googleId?: string;
   password: string;
   role: "buyer" | "seller" | "admin";
   isVerified: boolean;
@@ -30,6 +31,7 @@ const userSchema = new Schema<IUser>(
       trim: true,
     },
     bio: { type: String, trim: true, default: "", maxlength: 1000 },
+    googleId: { type: String, unique: true, sparse: true },
     email: {
       type: String,
       required: [true, "Email is required"],
